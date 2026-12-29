@@ -41,7 +41,7 @@ def terms_of(auditor, case, line_no, **changes) -> dict:
         "agreed_unit_price": float(price),
         "price_clause": _clause_with(auditor, invoice, line, price),
         "agreed_discount_percent": float(percent),
-        "discount_clause": _clause_with(auditor, invoice, line, percent) if percent else None,
+        "discount_clause": _clause_with(auditor, invoice, line, percent) if percent else "none",
         **changes,
     }
 

@@ -68,8 +68,8 @@ class LineTerms(BaseModel):
         description="The percentage this line must get. 0 if there is none for this product or "
         "its condition is not met"
     )
-    discount_clause: str | None = Field(
-        default=None, description="The clause that grants the percentage. Leave out if it is 0"
+    discount_clause: str = Field(
+        description="The clause that grants this percentage, as 5.1. Write none if it is 0"
     )
 
 

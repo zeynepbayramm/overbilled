@@ -53,10 +53,11 @@ def test_the_prices_of_the_invoice_are_hidden_from_the_agent(auditor, case_of):
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
-        ({"price_clause": "99.9"}, "Name the clause"),
+        ({"price_clause": "99.9"}, "price_clause is '99.9'"),
+        ({"price_clause": "4.1; 5.1"}, "price_clause is '4.1; 5.1'"),
         ({"agreed_unit_price": 0.17}, "does not contain"),
         ({"agreed_discount_percent": 3.5, "discount_clause": "5.1"}, "does not contain"),
-        ({"agreed_discount_percent": 7, "discount_clause": None}, "Name the clause"),
+        ({"agreed_discount_percent": 7, "discount_clause": "none"}, "discount_clause is 'none'"),
         ({"agreed_discount_percent": -1}, "between 0 and 100"),
         ({"line_no": 42}, "The invoice has lines"),
     ],
@@ -69,13 +70,22 @@ def test_a_reading_without_evidence_is_not_recorded(auditor, case_of, changes, m
     assert (audit.status, audit.rejected_claims) == ("completed", 1)
 
 
+def test_brackets_around_a_clause_number_are_fine(auditor, case_of):
+    case = case_of("plain")
+    right = terms_of(auditor, case, 1)
+    reply = call("record_line", **{**right, "price_clause": f"[{right['price_clause']}]"})
+    assert "is recorded" in run(auditor, case, ScriptedModel(reply), max_steps=1).steps[0].result
+
+
 def test_the_agent_is_asked_once_whether_an_amendment_applies(auditor, case_of):
     case = case_of("amended price too early")
     number = case.truth["line_no"]
     audit = run(auditor, case, ScriptedModel(record(auditor, case, number)), max_steps=2)
     assert audit.steps[0].result.startswith("Not recorded yet")
     assert auditor.invoice(case.invoice_no).issue_date in audit.steps[0].result
+    # Giving the same answer again is right here, so it does not count as going in circles.
     assert "is recorded" in audit.steps[1].result
+    assert "exactly this call" not in audit.steps[1].result
     assert case.is_met_by(audit.findings[0])
 
 

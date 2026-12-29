@@ -59,3 +59,9 @@ The narrower task made the agent faster (median 14 instead of 28 seconds) and wo
 - **SQL did not find Turkish words.** `LIKE '%Streç film%'` does not match `STREÇ FİLM` in SQLite, which ignores case only for English letters. The sum came back empty and looked like "nothing bought so far". `LIKE` now follows Turkish rules.
 
 Two more changes came with the new design. The agent no longer sees the prices on the invoice, because it had tended to defend them. And the clauses for each line are looked up in advance, since every audit began with exactly these searches. For all products of both data sets, this lookup returns every clause that names them.
+
+### Third version, 12 invoices of the dev set
+
+One invoice of every kind: 6 of 7 errors found instead of 3 with rules alone, no correct invoice accused, median 9 seconds. One audit did not complete.
+
+In that audit the agent had read the contract correctly, including the discount of 8%, but left out the field `discount_clause`. The rejection said "Name the clause that prints this number" without saying which field or number it meant. The agent named the price clause again, and again. The field is now required, and every rejection names the field, its value and the number that is missing. Twelve invoices are too few for a conclusion, so the full dev set follows.

@@ -22,8 +22,8 @@ def judge(auditor):
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
-        ({"clause": "99.9"}, "Name the clause"),
-        ({"clause": None}, "Name the clause"),
+        ({"clause": "99.9"}, "not a clause"),
+        ({"clause": None}, "not a clause"),
         ({"expected_unit_price": Decimal("0.17")}, "does not contain"),
         ({"expected_unit_price": None}, "missing"),
         ({"line_no": 42}, "The invoice has lines"),

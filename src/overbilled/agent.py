@@ -24,7 +24,7 @@ MAX_REPEATED = 3  # identical calls
 
 # Raise this when the behaviour changes without a change of the prompt or the tools, so that
 # the evaluation does not reuse old audits.
-VERSION = 3
+VERSION = 4
 
 _SYSTEM = """\
 You read a supply contract for the buyer. For every line of one invoice, state what the contract
@@ -159,7 +159,7 @@ def audit_with_agent(
     audit = Audit(invoice_no=invoice.invoice_no, auditor=model.name, status="step_limit")
     started = time.perf_counter()
     silent = repeated = 0
-    past_calls: set[tuple[str, str]] = set()
+    results: dict[tuple[str, str], str] = {}
     for _ in range(max_steps):
         try:
             reply = model.reply(messages, tools)
@@ -176,12 +176,13 @@ def audit_with_agent(
         for position, call in enumerate(reply.tool_calls):
             step = _run(session, call, {tool["function"]["name"] for tool in tools})
             step.said = reply.text if position == 0 else ""
-            if (call.name, call.arguments) in past_calls:
-                # The same call gives the same result, and a model at temperature 0 can repeat
-                # itself forever. Another text breaks the circle more often than not.
+            key, result = (call.name, call.arguments), step.result
+            if results.get(key) == result:
+                # A model at temperature 0 can repeat itself forever. Another text breaks the
+                # circle more often than not.
                 repeated += 1
                 step.result += f"\nYou made exactly this call before. {_reminder(session)}"
-            past_calls.add((call.name, call.arguments))
+            results[key] = result
             audit.steps.append(step)
             messages.append({"role": "tool", "tool_call_id": call.id, "content": step.result})
         if not session.open_lines:
@@ -290,8 +291,8 @@ def _tools(access: str) -> list[dict[str, Any]]:
         _tool(
             "record_line",
             "State what the contract says about one invoice line.",
-            fields := _flat(LineTerms),
-            [name for name in fields if name != "discount_clause"],
+            _flat(LineTerms),
+            list(LineTerms.model_fields),
         ),
     ]
     if access == "search":

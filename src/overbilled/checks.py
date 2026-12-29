@@ -56,11 +56,11 @@ def compare(
     )
     # The evidence has to hold even where the invoice is correct. Otherwise a line could be
     # passed as checked with a price that is written nowhere.
-    _cited(price, invoice, book, terms.agreed_unit_price)
+    _cited("price_clause", price, invoice, book, terms.agreed_unit_price)
     if not 0 <= terms.agreed_discount_percent < 100:
         raise Rejected("agreed_discount_percent must be between 0 and 100.")
     if terms.agreed_discount_percent:
-        _cited(discount, invoice, book, terms.agreed_discount_percent)
+        _cited("discount_clause", discount, invoice, book, terms.agreed_discount_percent)
     claims = []
     if line.unit_price > terms.agreed_unit_price:
         claims.append(price)
@@ -81,7 +81,7 @@ def _price(claim: Claim, line: Line, invoice: Invoice, book: ContractBook) -> tu
     expected = claim.expected_unit_price
     if expected is None:
         raise Rejected("expected_unit_price is missing.")
-    clause = _cited(claim, invoice, book, expected)
+    clause = _cited("price_clause", claim, invoice, book, expected)
     if line.unit_price <= expected:
         raise Rejected(f"The invoice charges {line.unit_price}, which is not above {expected}.")
     return line.total_at() - line.total_at(unit_price=expected), clause
@@ -95,20 +95,24 @@ def _discount(
         raise Rejected("expected_discount_percent is missing.")
     if not 0 < expected < 100:
         raise Rejected("expected_discount_percent must be between 0 and 100.")
-    clause = _cited(claim, invoice, book, expected)
+    clause = _cited("discount_clause", claim, invoice, book, expected)
     if line.discount_percent >= expected:
         raise Rejected(f"The invoice already gives {line.discount_percent}% on this line.")
     return line.total_at() - line.total_at(discount_percent=expected), clause
 
 
-def _cited(claim: Claim, invoice: Invoice, book: ContractBook, number: Decimal) -> str:
-    clause = book.find(invoice.supplier_id, (claim.clause or "").strip())
+def _cited(field: str, claim: Claim, invoice: Invoice, book: ContractBook, number: Decimal) -> str:
+    """The text of the cited clause, if it prints the number. Errors name the field to fix."""
+    clause = book.find(invoice.supplier_id, (claim.clause or "").strip(" []"))
     if clause is None:
-        raise Rejected("Name the clause that prints this number, as numbered in the contract.")
+        raise Rejected(
+            f"{field} is {claim.clause!r}, which is not a clause of this contract. Write only "
+            f"the number of the one clause that prints {number}."
+        )
     if number not in numbers_in(clause.text, clause.language):
         raise Rejected(
-            f"Clause {clause.clause} does not contain the number {number}. Take the number exactly "
-            "as it is printed there, or name the clause that prints it."
+            f"{field} is {clause.clause}, but that clause does not contain the number {number}. "
+            "Take the number exactly as it is printed, or name the clause that prints it."
         )
     return f"{clause.document}, {clause.clause}: {clause.text}"
 
