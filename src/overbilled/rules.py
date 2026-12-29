@@ -68,6 +68,4 @@ def _price_claims(line: Line, invoice: Invoice, book: ContractBook) -> list[Clai
 def combine(by_rules: list[Finding], by_agent: list[Finding]) -> list[Finding]:
     """Code for what can be computed, the agent only for what has to be read."""
     certain = [finding for finding in by_rules if finding.claim.kind in CERTAIN]
-    if any(finding.claim.kind == Kind.DUPLICATE for finding in certain):
-        return certain
     return certain + [finding for finding in by_agent if finding.claim.kind not in CERTAIN]

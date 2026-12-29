@@ -72,7 +72,10 @@ def _cited(claim: Claim, invoice: Invoice, book: ContractBook, number: Decimal) 
     if clause is None:
         raise Rejected("Name the clause that proves this, exactly as numbered in the contract.")
     if number not in numbers_in(clause.text, clause.language):
-        raise Rejected(f"Clause {clause.clause} does not contain the number {number}.")
+        raise Rejected(
+            f"Clause {clause.clause} does not contain the number {number}. Take the number as it "
+            "is printed. For a percentage, use kind discount with expected_discount_percent."
+        )
     return f"{clause.document}, {clause.clause}: {clause.text}"
 
 

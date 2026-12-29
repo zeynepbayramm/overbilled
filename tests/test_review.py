@@ -28,10 +28,13 @@ def test_a_letter_states_the_checked_amount(world, case_of, kind, language):
     case = case_of(kind)
     truth = {key: value for key, value in case.truth.items() if key != "overcharge"}
     model = ScriptedModel(
-        call("report_finding", reason="", **truth), call("finish", summary="done")
+        call("report_finding", reason="", **truth),
+        call("report_finding", reason="", **truth),
+        call("finish", summary="done"),
     )
     auditor = Auditor(world, Settings(_env_file=None), model)
     audit = auditor.audit(case.invoice_no)
+    assert len(audit.findings) == 1
     subject, body = write_letter(auditor.invoice(case.invoice_no), audit.findings, language)
     amount = f"{case.overcharge:,.2f}"
     if language == "tr":
@@ -39,6 +42,15 @@ def test_a_letter_states_the_checked_amount(world, case_of, kind, language):
     assert case.invoice_no in subject
     assert body.count(amount) == 2  # the point and the total
     assert "None" not in body
+
+
+def test_a_duplicate_does_not_need_the_model(world, case_of):
+    model = ScriptedModel(call("finish", summary=""))
+    audit = Auditor(world, Settings(_env_file=None), model).audit(
+        case_of("invoiced twice").invoice_no
+    )
+    assert len(audit.findings) == 1
+    assert model.seen == []
 
 
 def test_decisions_can_be_changed_and_belong_to_one_audit(tmp_path, auditor, case_of):

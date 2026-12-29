@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 
 from overbilled.agent import Audit, audit_with_agent
+from overbilled.claims import Kind
 from overbilled.config import Settings
 from overbilled.contracts import ContractBook
 from overbilled.ledger import Invoice, Ledger
@@ -37,9 +38,12 @@ class Auditor:
             seconds=time.perf_counter() - started,
         )
 
-    def with_agent(self, number: str) -> Audit:
-        assert self.model is not None
-        return audit_with_agent(
+    def audit(self, number: str) -> Audit:
+        """Rules first. The agent then reads the contract, unless the whole invoice is wrong."""
+        by_rules = self.with_rules(number)
+        if self.model is None or any(f.claim.kind == Kind.DUPLICATE for f in by_rules.findings):
+            return by_rules
+        audit = audit_with_agent(
             self.model,
             self.invoice(number),
             self.ledger,
@@ -47,13 +51,6 @@ class Auditor:
             self._settings.contract_access,
             self._settings.max_steps,
         )
-
-    def audit(self, number: str) -> Audit:
-        """What the app does: code for the certain kinds, the agent for the contract."""
-        by_rules = self.with_rules(number)
-        if self.model is None:
-            return by_rules
-        audit = self.with_agent(number)
         audit.findings = combine(by_rules.findings, audit.findings)
         audit.auditor = f"rules + {self.model.name}"
         return audit

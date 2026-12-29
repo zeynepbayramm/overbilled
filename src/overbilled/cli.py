@@ -9,7 +9,6 @@ from overbilled.agent import Audit
 from overbilled.config import Settings
 from overbilled.evaluate import fingerprint, load_cases, report, run, score
 from overbilled.model import LiteLLMModel, ModelError
-from overbilled.rules import combine
 from overbilled.service import Auditor
 from overbilled.world import ensure_world
 
@@ -54,7 +53,10 @@ def _audit(options: argparse.Namespace, settings: Settings) -> int:
     auditor = Auditor(ensure_world(settings.data_path, "dev"), settings, model)
     audit = auditor.audit(options.invoice_no)
     for step in audit.steps:
-        print(f"> {step.tool} {step.arguments}\n{step.result}\n")
+        if step.said:
+            print(f"The model says: {step.said}\n")
+        if step.tool:
+            print(f"> {step.tool} {step.arguments}\n{step.result}\n")
     print(f"{audit.invoice_no}: {audit.status}, {len(audit.findings)} finding(s)")
     if audit.error:
         print(audit.error)
@@ -77,6 +79,7 @@ def _evaluate(options: argparse.Namespace, settings: Settings) -> int:
 
     if model:
         setup = fingerprint(
+            agent.VERSION,
             agent._SYSTEM,
             agent._tools(settings.contract_access),
             settings.model_dump(mode="json", exclude={"data_path", "ollama_base_url"}),
@@ -85,16 +88,17 @@ def _evaluate(options: argparse.Namespace, settings: Settings) -> int:
 
         def progress(position: int, total: int, audit: Audit) -> None:
             kinds = ", ".join(f.claim.kind for f in audit.findings) or "nothing found"
-            print(f"[{position}/{total}] {audit.invoice_no} {audit.seconds:.0f} s: {kinds}")
+            state = "" if audit.status == "completed" else f" ({audit.status})"
+            print(f"[{position}/{total}] {audit.invoice_no} {audit.seconds:.0f} s: {kinds}{state}")
             if audit.status == "failed":
                 # Going on would only repeat the failure. Finished audits are in the log.
                 raise ModelError(f"{audit.error}\nRun the same command again to continue.")
 
-        by_number = run(cases, auditor.with_agent, log, progress)
+        by_number = run(cases, auditor.audit, log, progress)
         audits = list(by_number.values())
         found = {number: audit.findings for number, audit in by_number.items()}
-        scores["Agent"] = score(cases, found)
-        scores["Rules + agent"] = score(cases, {n: combine(by_rules[n], found[n]) for n in found})
+        incomplete = {audit.invoice_no for audit in audits if audit.status != "completed"}
+        scores["Rules + agent"] = score(cases, found, incomplete)
         title = f"{settings.model}, contract access: {settings.contract_access}, {split} set"
 
     text = report(title, scores, audits)

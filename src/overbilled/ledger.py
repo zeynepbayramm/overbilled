@@ -80,11 +80,6 @@ class Ledger:
             connection.row_factory = sqlite3.Row
             return connection.execute(sql, values).fetchall()
 
-    def schema(self) -> str:
-        return "\n".join(
-            row["sql"] for row in self._rows("SELECT sql FROM sqlite_master") if row[0]
-        )
-
     def invoice_numbers(self) -> list[str]:
         return [row[0] for row in self._rows("SELECT invoice_no FROM invoices ORDER BY 1")]
 
@@ -132,9 +127,20 @@ class Ledger:
         )
         return rows[0][0]
 
-    def query(self, sql: str) -> str:
-        """Runs SQL written by a model and returns a small text table."""
-        with closing(self._connect()) as connection:
+    def query(self, sql: str, invoice: Invoice) -> str:
+        """Runs SQL written by a model and returns a small text table.
+
+        The query works on a copy of the tables in HISTORY: only this supplier, and only what
+        was known when the invoice arrived. Sums over earlier invoices are then right even
+        if the model forgets a condition.
+        """
+        with closing(sqlite3.connect("file::memory:", uri=True)) as connection:
+            connection.execute("ATTACH DATABASE ? AS ledger", (self._uri,))
+            for name, content in _history_of(invoice).items():
+                connection.execute(f"CREATE TABLE {name} AS {content}")
+            connection.commit()
+            # From here on the real ledger is out of reach, whatever the query looks like.
+            connection.execute("DETACH DATABASE ledger")
             connection.set_authorizer(_authorize)
             deadline = time.monotonic() + MAX_SECONDS
             connection.set_progress_handler(lambda: time.monotonic() > deadline, 1000)
@@ -156,6 +162,29 @@ class Ledger:
         return "\n".join(table)
 
 
+# What the agent is told about the tables that its SQL can use.
+HISTORY = """\
+earlier_invoices(invoice_no, order_no, issue_date, net_total)
+earlier_lines(invoice_no, order_no, issue_date, line_no, description, unit, quantity, unit_price,
+    discount_percent, line_total)"""
+
+
+def _history_of(invoice: Invoice) -> dict[str, str]:
+    supplier, number, day = (
+        "'" + value.replace("'", "''") + "'"
+        for value in (invoice.supplier_id, invoice.invoice_no, invoice.issue_date)
+    )
+    earlier = f"i.supplier_id = {supplier} AND i.invoice_no <> {number} AND i.issue_date <= {day}"
+    return {
+        "earlier_invoices": "SELECT i.invoice_no, i.order_no, i.issue_date, i.net_total "
+        f"FROM ledger.invoices i WHERE {earlier}",
+        "earlier_lines": "SELECT i.invoice_no, i.order_no, i.issue_date, l.line_no, "
+        "l.description, l.unit, l.quantity, l.unit_price, l.discount_percent, l.line_total "
+        "FROM ledger.invoice_lines l JOIN ledger.invoices i ON i.invoice_no = l.invoice_no "
+        f"WHERE {earlier}",
+    }
+
+
 def _authorize(action: int, first: str | None, second: str | None, *_: Any) -> int:
     if action not in _ALLOWED or "load_extension" in (first, second):
         return sqlite3.SQLITE_DENY
@@ -165,7 +194,7 @@ def _authorize(action: int, first: str | None, second: str | None, *_: Any) -> i
 def _explain(error: Exception) -> str:
     text = str(error)
     if re.search(r"not authorized|prohibited", text):
-        return "Refused: only SELECT statements on the ledger are allowed."
+        return "Refused: only SELECT on earlier_invoices and earlier_lines is allowed."
     if "interrupted" in text:
         return f"Stopped after {MAX_SECONDS:g} seconds. Write a simpler query."
     return f"SQL error: {text}"

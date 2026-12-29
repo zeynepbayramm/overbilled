@@ -27,3 +27,24 @@
 15 of 28 errors, no false findings: [table](../results/test-rules.md). The rules compare words to match products, so they fail where an invoice names a product very differently, and they ignore conditions and dates by design.
 
 On the `dev` set, one of the price errors is found with the wrong amount, because the rules took the price of an amendment that was not in force yet. This is why the report counts money separately: a finding with a wrong amount counts as found, but its money does not.
+
+### First agent run, on the dev set
+
+qwen3.5:9b with contract search, 56 invoices, 36 minutes on a laptop: [table](../results/dev-v1.md). In this version the agent did all five checks itself.
+
+| | Rules | Agent | Rules + agent |
+|---|---|---|---|
+| Errors found | 14 of 28 | 24 of 28 | 26 of 28 |
+| Correct invoices accused | 0 of 28 | 2 of 28 | 2 of 28 |
+| Audits that did not complete | 0 | 5 | 5 |
+
+The scoring had a flaw at that time: an unfinished audit of a correct invoice counted as handled correctly. Two of the 5 unfinished audits were such cases, so "plain" and "standing order" each look one better in that table than they were. The figures above are not affected.
+
+What the steps of the failed audits showed, and what changed:
+
+- **It counted invoices from the future.** For a yearly discount, the agent added up the whole year, including invoices issued after the one it was checking. This caused two false findings. Its SQL now sees only this supplier's earlier invoices, so a forgotten condition cannot spoil the sum.
+- **It overlooked an amendment that it had found.** The search returned both prices, and it still cited the old one, twice on one invoice. If the charged price is printed in another clause, the agent is now asked once whether that clause applies.
+- **It reported missing discounts as wrong prices**, was rejected, and repeated itself until it ran out of steps. The prompt and the rejection now name the right kind.
+- **It redid work that code does better.** It saw that a net total was wrong but did not manage to report it, and it wrote long explanations between the calls. It now checks only prices and discounts, and duplicates do not reach it at all.
+
+The expectation about yearly discounts was wrong: the agent found all 4. It had more trouble with the simpler discounts per order, where it found 2 of 4.

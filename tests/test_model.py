@@ -66,13 +66,13 @@ def tool_message(name, **arguments):
 def test_an_audit_through_the_real_client(ollama, auditor, case_of):
     settings, answers, requests = ollama
     answers += [
-        (200, tool_message("run_sql", query="SELECT COUNT(*) FROM suppliers")),
+        (200, tool_message("run_sql", query="SELECT 7 AS n")),
         (200, tool_message("finish", summary="Fine.")),
     ]
     invoice = auditor.invoice(case_of("plain").invoice_no)
     audit = audit_with_agent(LiteLLMModel(settings), invoice, auditor.ledger, auditor.book)
     assert audit.status == "completed", audit.error
-    assert audit.steps[0].result == "COUNT(*)\n8"
+    assert audit.steps[0].result == "n\n7"
     assert (audit.prompt_tokens, audit.completion_tokens) == (200, 14)
 
     first, second = requests
@@ -80,10 +80,8 @@ def test_an_audit_through_the_real_client(ollama, auditor, case_of):
     assert first["think"] is False
     assert {tool["function"]["name"] for tool in first["tools"]} >= {"run_sql", "finish"}
     past_call, result = second["messages"][-2:]
-    assert past_call["tool_calls"][0]["function"]["arguments"] == {
-        "query": "SELECT COUNT(*) FROM suppliers"
-    }
-    assert (result["role"], result["content"]) == ("tool", "COUNT(*)\n8")
+    assert past_call["tool_calls"][0]["function"]["arguments"] == {"query": "SELECT 7 AS n"}
+    assert (result["role"], result["content"]) == ("tool", "n\n7")
 
 
 def test_one_crash_is_survived_and_two_are_reported(ollama):

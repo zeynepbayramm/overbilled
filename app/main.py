@@ -124,7 +124,11 @@ def show_steps(audit: Audit) -> None:
     )
     with st.expander(title):
         for number, step in enumerate(audit.steps, start=1):
-            st.markdown(f"**{number}. {step.tool}**")
+            st.markdown(f"**{number}. {step.tool or 'no tool called'}**")
+            if step.said:
+                st.text(step.said)
+            if not step.tool:
+                continue
             st.code(step.arguments, language="json", wrap_lines=True)
             st.code(step.result, language=None, wrap_lines=True)
 

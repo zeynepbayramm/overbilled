@@ -4,7 +4,7 @@ import hashlib
 import json
 import math
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Set
 from decimal import Decimal
 from pathlib import Path
 from statistics import median
@@ -61,7 +61,12 @@ def load_cases(world: Path) -> list[Case]:
     return [Case(**row) for row in rows]
 
 
-def score(cases: Iterable[Case], findings: dict[str, list[Finding]]) -> Score:
+def score(
+    cases: Iterable[Case],
+    findings: dict[str, list[Finding]],
+    incomplete: Set[str] = frozenset(),
+) -> Score:
+    """An unfinished audit of a correct invoice is not a success, although it accuses nobody."""
     result = Score(
         errors=0,
         found=0,
@@ -87,7 +92,8 @@ def score(cases: Iterable[Case], findings: dict[str, list[Finding]]) -> Score:
         else:
             result.clean += 1
             result.accused += wrong > 0
-        counts[case.case][0] += bool(hits) if case.truth else not reported
+        finished = case.invoice_no not in incomplete
+        counts[case.case][0] += bool(hits) if case.truth else finished and not reported
         counts[case.case][1] += 1
     result.by_case = {name: (good, total) for name, (good, total) in sorted(counts.items())}
     return result
@@ -171,10 +177,12 @@ def report(title: str, scores: dict[str, Score], audits: list[Audit] | None = No
         lines.append(row(case, lambda s, case=case: "{} of {}".format(*s.by_case[case])))
     if audits:
         incomplete = [audit for audit in audits if audit.status != "completed"]
+        audits = [audit for audit in audits if audit.steps] or audits  # only those with the agent
         seconds = sorted(audit.seconds for audit in audits)
         lines += [
             "",
-            f"Agent, per invoice: median {median(seconds):.1f} s, slowest {seconds[-1]:.1f} s, "
+            f"Agent, per invoice it read: median {median(seconds):.1f} s, "
+            f"slowest {seconds[-1]:.1f} s, "
             f"median {median(len(a.steps) for a in audits):g} tool calls, "
             f"median {median(a.prompt_tokens + a.completion_tokens for a in audits):,.0f} tokens. "
             f"Claims rejected by the checks: {sum(a.rejected_claims for a in audits)}. "

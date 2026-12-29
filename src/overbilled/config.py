@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     model: str = "ollama_chat/qwen3.5:9b"
     ollama_base_url: str = "http://localhost:11434"
     context_tokens: int = Field(default=16384, ge=4096)
-    max_output_tokens: int = Field(default=2048, ge=256)
+    max_output_tokens: int = Field(default=1024, ge=256)
     timeout_seconds: float = Field(default=300, gt=0)
     reasoning: Literal["none", "low", "medium", "high"] = "none"
 

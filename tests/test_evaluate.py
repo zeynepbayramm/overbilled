@@ -31,6 +31,11 @@ def test_a_score_counts_findings_and_money_separately():
     assert wrong_line.by_case == {"plain": (0, 1), "price": (0, 1)}
 
 
+def test_an_unfinished_audit_of_a_correct_invoice_is_no_success():
+    result = score([CLEAN], {"B": []}, incomplete={"B"})
+    assert (result.accused, result.by_case) == (0, {"plain": (0, 1)})
+
+
 def test_the_interval_is_wide_for_few_cases():
     low, high = interval(28, 28)
     assert 0.87 < low < 0.89 and high == pytest.approx(1)
@@ -40,7 +45,6 @@ def test_combining_takes_computed_kinds_from_code_only():
     rules = [finding("arithmetic"), finding("price", 1)]
     agent = [finding("quantity", 2), finding("discount", 3)]
     assert [f.claim.kind for f in combine(rules, agent)] == ["arithmetic", "discount"]
-    assert [f.claim.kind for f in combine([finding("duplicate")], agent)] == ["duplicate"]
 
 
 def test_an_interrupted_run_goes_on_where_it_stopped(tmp_path):
