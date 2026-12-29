@@ -5,7 +5,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
-from conftest import call
+from conftest import call, record
 
 from overbilled.agent import _as_message, _tools, audit_with_agent
 from overbilled.config import Settings
@@ -65,11 +65,16 @@ def tool_message(name, **arguments):
 
 def test_an_audit_through_the_real_client(ollama, auditor, case_of):
     settings, answers, requests = ollama
+    case = case_of("plain")
+    readings = [
+        {"function": {"name": call.name, "arguments": json.loads(call.arguments)}}
+        for call in record(auditor, case).tool_calls
+    ]
     answers += [
         (200, tool_message("run_sql", query="SELECT 7 AS n")),
-        (200, tool_message("finish", summary="Fine.")),
+        (200, {"tool_calls": readings}),
     ]
-    invoice = auditor.invoice(case_of("plain").invoice_no)
+    invoice = auditor.invoice(case.invoice_no)
     audit = audit_with_agent(LiteLLMModel(settings), invoice, auditor.ledger, auditor.book)
     assert audit.status == "completed", audit.error
     assert audit.steps[0].result == "n\n7"
@@ -78,7 +83,7 @@ def test_an_audit_through_the_real_client(ollama, auditor, case_of):
     first, second = requests
     assert first["options"]["num_ctx"] == settings.context_tokens
     assert first["think"] is False
-    assert {tool["function"]["name"] for tool in first["tools"]} >= {"run_sql", "finish"}
+    assert {tool["function"]["name"] for tool in first["tools"]} >= {"run_sql", "record_line"}
     past_call, result = second["messages"][-2:]
     assert past_call["tool_calls"][0]["function"]["arguments"] == {"query": "SELECT 7 AS n"}
     assert (result["role"], result["content"]) == ("tool", "n\n7")

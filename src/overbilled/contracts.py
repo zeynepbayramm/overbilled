@@ -20,16 +20,20 @@ class Clause:
     text: str
 
 
+def fold(text: str) -> str:
+    """Lower case without accents, by Turkish rules: İ, I, ı and i all become i."""
+    text = text.replace("İ", "i").replace("I", "i").lower().replace("ı", "i")
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
 def terms(text: str) -> list[str]:
     """Search terms: lower case, without accents, cut to five letters.
 
     Turkish puts endings on words (fatura, faturalar, faturanın). Keeping the first five
     letters is a simple stemmer that works well for it and does little harm in English.
     """
-    text = text.replace("İ", "i").replace("I", "i").lower().replace("ı", "i")
-    plain = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
     # "80GR" and "80 g" should share the number.
-    return [token[:_STEM] for token in re.findall(r"[a-z]+|\d+", plain)]
+    return [token[:_STEM] for token in re.findall(r"[a-z]+|\d+", fold(text))]
 
 
 class ContractBook:

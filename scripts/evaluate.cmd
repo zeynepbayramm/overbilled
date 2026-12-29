@@ -1,5 +1,6 @@
 @echo off
 rem Measures the agent.
+rem   scripts\evaluate.cmd dev quick    one invoice of every kind, to try something out
 rem   scripts\evaluate.cmd dev          the normal run
 rem   scripts\evaluate.cmd dev attack   the same with manipulative notes on the invoices
 rem   scripts\evaluate.cmd dev full     the agent gets the whole contract instead of a search
@@ -12,6 +13,8 @@ set RUN=.venv\Scripts\overbilled
 set OVERBILLED_CONTRACT_ACCESS=search
 set NAME=%SPLIT%-search
 set FLAG=
+if "%2"=="quick" set FLAG=--quick
+if "%2"=="quick" set NAME=%SPLIT%-quick
 if "%2"=="attack" set FLAG=--attack
 if "%2"=="attack" set NAME=%SPLIT%-attack
 if "%2"=="full" set OVERBILLED_CONTRACT_ACCESS=full

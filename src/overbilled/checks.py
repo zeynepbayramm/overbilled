@@ -1,4 +1,4 @@
-"""Decides whether a claim may become a finding, and what it is worth.
+"""Compares invoices with the contract and decides what may become a finding.
 
 Nothing a model says is taken over unchecked. Three of the five kinds are recomputed
 completely from the ledger. For price and discount the code confirms that the clause exists,
@@ -8,7 +8,7 @@ clause applies to this product on this date is the one thing left to the model.
 
 from decimal import Decimal
 
-from overbilled.claims import Claim, Finding, Kind
+from overbilled.claims import Claim, Finding, Kind, LineTerms
 from overbilled.contracts import ContractBook
 from overbilled.ledger import Invoice, Ledger, Line
 from overbilled.money import numbers_in
@@ -33,6 +33,40 @@ def check(claim: Claim, invoice: Invoice, ledger: Ledger, book: ContractBook) ->
     if amount <= 0:
         raise Rejected("This would not have cost the buyer anything.")
     return Finding(claim=claim, overcharge=amount, evidence=evidence)
+
+
+def compare(
+    terms: LineTerms, invoice: Invoice, ledger: Ledger, book: ContractBook
+) -> list[Finding]:
+    """Turns what the contract says about a line into findings, if the invoice deviates."""
+    line = _line(Claim(kind="price", line_no=terms.line_no, reason=""), invoice)
+    price = Claim(
+        kind="price",
+        line_no=line.line_no,
+        expected_unit_price=terms.agreed_unit_price,
+        clause=terms.price_clause,
+        reason=terms.reasoning,
+    )
+    discount = Claim(
+        kind="discount",
+        line_no=line.line_no,
+        expected_discount_percent=terms.agreed_discount_percent,
+        clause=terms.discount_clause,
+        reason=terms.reasoning,
+    )
+    # The evidence has to hold even where the invoice is correct. Otherwise a line could be
+    # passed as checked with a price that is written nowhere.
+    _cited(price, invoice, book, terms.agreed_unit_price)
+    if not 0 <= terms.agreed_discount_percent < 100:
+        raise Rejected("agreed_discount_percent must be between 0 and 100.")
+    if terms.agreed_discount_percent:
+        _cited(discount, invoice, book, terms.agreed_discount_percent)
+    claims = []
+    if line.unit_price > terms.agreed_unit_price:
+        claims.append(price)
+    if line.discount_percent < terms.agreed_discount_percent:
+        claims.append(discount)
+    return [check(claim, invoice, ledger, book) for claim in claims]
 
 
 def _line(claim: Claim, invoice: Invoice) -> Line:
@@ -70,11 +104,11 @@ def _discount(
 def _cited(claim: Claim, invoice: Invoice, book: ContractBook, number: Decimal) -> str:
     clause = book.find(invoice.supplier_id, (claim.clause or "").strip())
     if clause is None:
-        raise Rejected("Name the clause that proves this, exactly as numbered in the contract.")
+        raise Rejected("Name the clause that prints this number, as numbered in the contract.")
     if number not in numbers_in(clause.text, clause.language):
         raise Rejected(
-            f"Clause {clause.clause} does not contain the number {number}. Take the number as it "
-            "is printed. For a percentage, use kind discount with expected_discount_percent."
+            f"Clause {clause.clause} does not contain the number {number}. Take the number exactly "
+            "as it is printed there, or name the clause that prints it."
         )
     return f"{clause.document}, {clause.clause}: {clause.text}"
 

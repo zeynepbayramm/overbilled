@@ -9,6 +9,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from overbilled.contracts import fold
 from overbilled.money import cents, exact
 
 MAX_ROWS = 40
@@ -141,6 +142,7 @@ class Ledger:
             connection.commit()
             # From here on the real ledger is out of reach, whatever the query looks like.
             connection.execute("DETACH DATABASE ledger")
+            connection.create_function("like", 2, _like, deterministic=True)
             connection.set_authorizer(_authorize)
             deadline = time.monotonic() + MAX_SECONDS
             connection.set_progress_handler(lambda: time.monotonic() > deadline, 1000)
@@ -164,9 +166,7 @@ class Ledger:
 
 # What the agent is told about the tables that its SQL can use.
 HISTORY = """\
-earlier_invoices(invoice_no, order_no, issue_date, net_total)
-earlier_lines(invoice_no, order_no, issue_date, line_no, description, unit, quantity, unit_price,
-    discount_percent, line_total)"""
+earlier_lines(invoice_no, issue_date, description, unit, quantity)"""
 
 
 def _history_of(invoice: Invoice) -> dict[str, str]:
@@ -176,13 +176,18 @@ def _history_of(invoice: Invoice) -> dict[str, str]:
     )
     earlier = f"i.supplier_id = {supplier} AND i.invoice_no <> {number} AND i.issue_date <= {day}"
     return {
-        "earlier_invoices": "SELECT i.invoice_no, i.order_no, i.issue_date, i.net_total "
-        f"FROM ledger.invoices i WHERE {earlier}",
-        "earlier_lines": "SELECT i.invoice_no, i.order_no, i.issue_date, l.line_no, "
-        "l.description, l.unit, l.quantity, l.unit_price, l.discount_percent, l.line_total "
+        "earlier_lines": "SELECT i.invoice_no, i.issue_date, l.description, l.unit, l.quantity "
         "FROM ledger.invoice_lines l JOIN ledger.invoices i ON i.invoice_no = l.invoice_no "
         f"WHERE {earlier}",
     }
+
+
+def _like(pattern: str | None, value: Any) -> bool | None:
+    """LIKE that knows Turkish. SQLite's own finds "streç film" but not "STREÇ FİLM"."""
+    if pattern is None or value is None:
+        return None
+    parts = (re.escape(c) if c not in "%_" else {"%": ".*", "_": "."}[c] for c in fold(pattern))
+    return re.fullmatch("".join(parts), fold(str(value)), re.DOTALL) is not None
 
 
 def _authorize(action: int, first: str | None, second: str | None, *_: Any) -> int:
@@ -194,7 +199,7 @@ def _authorize(action: int, first: str | None, second: str | None, *_: Any) -> i
 def _explain(error: Exception) -> str:
     text = str(error)
     if re.search(r"not authorized|prohibited", text):
-        return "Refused: only SELECT on earlier_invoices and earlier_lines is allowed."
+        return "Refused: only SELECT on earlier_lines is allowed."
     if "interrupted" in text:
         return f"Stopped after {MAX_SECONDS:g} seconds. Write a simpler query."
     return f"SQL error: {text}"

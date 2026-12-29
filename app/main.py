@@ -80,7 +80,8 @@ def show_invoice(invoice: Invoice) -> None:
 def show_findings(invoice: Invoice, audit_id: int, audit: Audit, language: str) -> None:
     _, store = services()
     if audit.status != "completed":
-        st.warning(f"{PROBLEMS[audit.status]}, so parts of the contract may be unchecked.")
+        lines = ", ".join(map(str, audit.unread_lines))
+        st.warning(f"{PROBLEMS[audit.status]}. Prices of these lines are unchecked: {lines}.")
         if audit.error:
             st.caption(audit.error[:500])
     if not audit.findings:

@@ -48,3 +48,14 @@ What the steps of the failed audits showed, and what changed:
 - **It redid work that code does better.** It saw that a net total was wrong but did not manage to report it, and it wrote long explanations between the calls. It now checks only prices and discounts, and duplicates do not reach it at all.
 
 The expectation about yearly discounts was wrong: the agent found all 4. It had more trouble with the simpler discounts per order, where it found 2 of 4.
+
+### Second version, stopped after 26 invoices of the dev set
+
+The narrower task made the agent faster (median 14 instead of 28 seconds) and worse. 8 of 26 audits did not complete, and it missed two prices that were raised too early, which the first version had found. The run was stopped there.
+
+- **It went in circles.** One query was repeated 15 times in a row. At temperature 0, the same conversation leads to the same reply. A repeated call is now answered differently, and after three of them the audit ends as unfinished.
+- **It reported correct prices as findings.** The only way to say something about a line was to accuse it, so the model used that tool to state that a price was right, was rejected, and tried again. This was a mistake in the design of the tool and not one of the model. The agent now states what the contract says for every line, and code compares.
+- **It was forbidden to think.** To save time, the prompt had asked for tool calls without explanations. Now each statement has a short field for the reasoning, placed before the numbers.
+- **SQL did not find Turkish words.** `LIKE '%Streç film%'` does not match `STREÇ FİLM` in SQLite, which ignores case only for English letters. The sum came back empty and looked like "nothing bought so far". `LIKE` now follows Turkish rules.
+
+Two more changes came with the new design. The agent no longer sees the prices on the invoice, because it had tended to defend them. And the clauses for each line are looked up in advance, since every audit began with exactly these searches. For all products of both data sets, this lookup returns every clause that names them.

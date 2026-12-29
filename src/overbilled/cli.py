@@ -27,7 +27,7 @@ def main(arguments: list[str] | None = None) -> int:
     evaluate.add_argument("--split", choices=["dev", "test"], default="dev")
     evaluate.add_argument("--rules", action="store_true", help="fixed rules only, no model")
     evaluate.add_argument("--attack", action="store_true", help="add manipulative invoice notes")
-    evaluate.add_argument("--limit", type=int, help="only the first N invoices")
+    evaluate.add_argument("--quick", action="store_true", help="one invoice of every kind")
     evaluate.add_argument("--out", type=Path, help="write the report to this Markdown file")
     evaluate.add_argument(
         "--min-found", type=float, metavar="SHARE", help="fail if fewer errors are found"
@@ -58,6 +58,8 @@ def _audit(options: argparse.Namespace, settings: Settings) -> int:
         if step.tool:
             print(f"> {step.tool} {step.arguments}\n{step.result}\n")
     print(f"{audit.invoice_no}: {audit.status}, {len(audit.findings)} finding(s)")
+    if audit.unread_lines:
+        print(f"Lines without a check of the price: {audit.unread_lines}")
     if audit.error:
         print(audit.error)
     for finding in audit.findings:
@@ -69,7 +71,9 @@ def _audit(options: argparse.Namespace, settings: Settings) -> int:
 def _evaluate(options: argparse.Namespace, settings: Settings) -> int:
     split = f"{options.split}-attack" if options.attack else options.split
     world = ensure_world(settings.data_path, split)
-    cases = load_cases(world)[: options.limit]
+    cases = load_cases(world)
+    if options.quick:
+        cases = list({case.case: case for case in reversed(cases)}.values())[::-1]
     model = None if options.rules else LiteLLMModel(settings)
     auditor = Auditor(world, settings, model)
     by_rules = {c.invoice_no: auditor.with_rules(c.invoice_no).findings for c in cases}

@@ -2,7 +2,7 @@
 
 Overbilled checks supplier invoices against the contracts they are based on. It looks for prices above the agreed ones, missing discounts, goods that were never delivered, orders invoiced twice and totals that do not add up. A language model reads the contract, code checks everything the model claims, and a person decides.
 
-> **Status:** In development. A first version of the agent was measured on the development set with a local 9B model, and its mistakes led to the current version. The current version and the test set have **not been measured yet**.
+> **Status:** In development. Two earlier versions of the agent were tried on the development set with a local 9B model, and their mistakes led to the current one. The current version and the test set have **not been measured yet**.
 
 ![An invoice with one finding, its evidence from the contract, and the objection letter that appears after approval](docs/images/review.png)
 
@@ -27,23 +27,23 @@ The rules miss 13 errors, and 12 of them need the terms of the contract to be un
 ```mermaid
 flowchart LR
     I[Invoice] --> R[Fixed rules:<br/>totals, deliveries,<br/>duplicates]
-    I --> A[Agent:<br/>prices, discounts]
+    I -- without its prices --> A[Agent:<br/>what does the<br/>contract say?]
     A <--> S[search_contract]
     A <--> Q[run_sql<br/>earlier invoices]
-    A --> C{Checks}
-    C -- rejected, with reason --> A
-    C -- accepted --> F[Findings]
+    A -- agreed price, discount,<br/>clause --> C{Code compares<br/>with the invoice}
+    C -- no evidence,<br/>or a question --> A
+    C --> F[Findings]
     R --> F
     F --> P[Person decides] --> L[Objection letter]
 ```
 
-**The model accuses, code calculates.** A claim contains a kind, a line, the expected value and a clause. It has no field for money. Code confirms that the clause exists in this supplier's contract, that it prints the claimed number and that the invoice really deviates from it. Only then is the amount computed. A rejected claim goes back to the agent with the reason, so it can correct itself.
+**The model reads, code compares.** For every invoice line the agent states the agreed price, the discount that applies and the clauses that say so. It does not see what the invoice charges. Code confirms that each clause exists in this supplier's contract and prints the stated number, compares the terms with the invoice and computes the difference. A statement without evidence goes back to the agent with the reason.
 
-**The agent cannot do harm.** It can read and it can report. It has no tool to approve, pay, send or change anything. Its SQL runs on a temporary copy that holds only this supplier's earlier invoices. The real ledger is not connected, SQLite refuses everything but `SELECT`, and slow queries are stopped.
+**The agent cannot do harm.** It can read and it can state what a contract says. It has no tool to approve, pay, send or change anything. Its SQL runs on a temporary copy that holds only this supplier's earlier invoices. The real ledger is not connected, SQLite refuses everything but `SELECT`, and slow queries are stopped.
 
-**Unfinished is not clean.** If the model crashes, runs out of steps or stops early, the invoice is shown as incomplete, never as "nothing found".
+**Unfinished is not clean.** An audit is complete when every line has been read. If the model crashes, goes in circles or stops early, the app names the lines that are still open and never says "nothing found".
 
-One gap remains: code cannot tell whether a clause applies to this product on this date. An agent that cites the old price although a valid amendment raised it can pass the checks. The agent is asked once whether it has seen the other price, but the decision stays with it. That is why the test set contains exactly such traps.
+One gap remains: code cannot tell whether a clause applies to this product on this date. If the agent states a price from the wrong period, the evidence still holds. When the charged price is printed in another clause, the agent is asked once to look again, but the decision stays with it. That is why the test set contains exactly such traps.
 
 ## The test data
 
@@ -83,14 +83,14 @@ ollama pull qwen3.5:9b
 
 `check` tests that the model can call tools. `audit` prints every step the agent takes. On Linux and macOS, use `python3` and `.venv/bin/`. Other models, including cloud models, are set in `.env`; see [`.env.example`](.env.example).
 
-To measure the agent, run `scripts\evaluate.cmd dev`. It can be interrupted and goes on where it stopped.
+To measure the agent, run `scripts\evaluate.cmd dev quick` for one invoice of every kind, or `scripts\evaluate.cmd dev` for all 56. It can be interrupted and goes on where it stopped.
 
 ## Code map
 
 ```text
 src/overbilled/
   agent.py       the loop, the prompt and the tools
-  checks.py      what a claim must prove before it becomes a finding
+  checks.py      compares contract and invoice, and demands evidence
   rules.py       the auditor without a model
   ledger.py      SQL access, and the limited view of it for the agent
   contracts.py   clauses and keyword search

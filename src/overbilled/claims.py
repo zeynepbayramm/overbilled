@@ -48,6 +48,31 @@ class Claim(BaseModel):
     reason: str = Field(description="One or two sentences for the person who reviews this")
 
 
+class LineTerms(BaseModel):
+    """What the contract says about one invoice line. The agent reads it, code compares it.
+
+    The reasoning comes first on purpose: a model writes the fields in this order, so it
+    has to think about dates and conditions before it commits to numbers.
+    """
+
+    line_no: int = Field(description="The invoice line")
+    reasoning: str = Field(
+        description="Short: which price applies on the issue date, whether the contract grants a "
+        "percentage for this product, and whether its condition is met"
+    )
+    agreed_unit_price: Number = Field(
+        description="The agreed unit price on the issue date, before any percentage, as 1250.50"
+    )
+    price_clause: str = Field(description="The clause that prints this price, as 4.1")
+    agreed_discount_percent: Number = Field(
+        description="The percentage this line must get. 0 if there is none for this product or "
+        "its condition is not met"
+    )
+    discount_clause: str | None = Field(
+        default=None, description="The clause that grants the percentage. Leave out if it is 0"
+    )
+
+
 class Finding(BaseModel):
     """A claim that passed the checks."""
 

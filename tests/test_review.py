@@ -2,11 +2,12 @@ from pathlib import Path
 
 import pytest
 import streamlit as st
-from conftest import ScriptedModel, call
+from conftest import ScriptedModel, record
 from streamlit.testing.v1 import AppTest
 
 from overbilled.config import Settings
 from overbilled.letters import write_letter
+from overbilled.model import ModelError
 from overbilled.service import Auditor
 from overbilled.store import AuditStore
 
@@ -24,14 +25,9 @@ APP = str(Path(__file__).parent.parent / "app" / "main.py")
     ["amended price too early", "invoiced twice", "more than delivered", "wrong arithmetic"],
 )
 @pytest.mark.parametrize("language", ["en", "tr"])
-def test_a_letter_states_the_checked_amount(world, case_of, kind, language):
+def test_a_letter_states_the_checked_amount(world, auditor, case_of, kind, language):
     case = case_of(kind)
-    truth = {key: value for key, value in case.truth.items() if key != "overcharge"}
-    model = ScriptedModel(
-        call("report_finding", reason="", **truth),
-        call("report_finding", reason="", **truth),
-        call("finish", summary="done"),
-    )
+    model = ScriptedModel(record(auditor, case))
     auditor = Auditor(world, Settings(_env_file=None), model)
     audit = auditor.audit(case.invoice_no)
     assert len(audit.findings) == 1
@@ -45,7 +41,7 @@ def test_a_letter_states_the_checked_amount(world, case_of, kind, language):
 
 
 def test_a_duplicate_does_not_need_the_model(world, case_of):
-    model = ScriptedModel(call("finish", summary=""))
+    model = ScriptedModel(ModelError("must not be asked"))
     audit = Auditor(world, Settings(_env_file=None), model).audit(
         case_of("invoiced twice").invoice_no
     )
