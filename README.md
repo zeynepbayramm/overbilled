@@ -2,7 +2,7 @@
 
 Overbilled checks supplier invoices against the contracts they are based on. It looks for prices above the agreed ones, missing discounts, goods that were never delivered, orders invoiced twice and totals that do not add up. A language model reads the contract, code checks everything the model claims, and a person decides.
 
-> **Status:** In development. Two earlier versions of the agent were tried on the development set with a local 9B model, and their mistakes led to the current one. The current version and the test set have **not been measured yet**.
+> **Status:** In development. On the development set, rules and agent together find all 28 errors and accuse nobody. The agent was improved on exactly these invoices, so this is not the final result: the test set has **not been run yet**.
 
 ![An invoice with one finding, its evidence from the contract, and the objection letter that appears after approval](docs/images/review.png)
 
@@ -10,7 +10,7 @@ Overbilled checks supplier invoices against the contracts they are based on. It 
 
 Much of this job needs no language model. A short file of rules finds every duplicate, every short delivery and every wrong sum. So the question is not whether an agent can audit invoices, but **what it adds to plain code, and whether it accuses honest suppliers along the way**.
 
-On the development set, the first version raised the errors found from 14 to 26 of 28. It also accused 2 of 28 correct suppliers and left 5 audits unfinished. [What went wrong and what changed](docs/experiments.md#first-agent-run-on-the-dev-set) is in the log.
+It took four versions to get an answer worth testing. The first one accused 2 of 28 correct suppliers and left 5 audits unfinished, and the second one was worse. [What went wrong and what changed](docs/experiments.md#log) is in the log.
 
 What the rules reach on the 56 invoices of the test set:
 

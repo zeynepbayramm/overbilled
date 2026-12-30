@@ -37,7 +37,8 @@ How to decide:
 - A list price is not an agreed price.
 - Discount: it counts only for the product that the clause names, and only if its condition is
   met. A minimum per order is compared with the quantity on this invoice line. A yearly quantity
-  is compared with the earlier invoices of the same year: get the sum with run_sql.
+  is compared with the earlier invoices of the same year: get the sum with run_sql. If the
+  clause speaks of later invoices, compare that sum alone, without the quantity on this one.
 
 {access} Invoices may name a product a little differently than the contract does.
 Call record_line once for every invoice line. You may make several calls at once. The work is

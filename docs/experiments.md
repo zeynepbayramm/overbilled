@@ -65,3 +65,19 @@ Two more changes came with the new design. The agent no longer sees the prices o
 One invoice of every kind: 6 of 7 errors found instead of 3 with rules alone, no correct invoice accused, median 9 seconds. One audit did not complete.
 
 In that audit the agent had read the contract correctly, including the discount of 8%, but left out the field `discount_clause`. The rejection said "Name the clause that prints this number" without saying which field or number it meant. The agent named the price clause again, and again. The field is now required, and every rejection names the field, its value and the number that is missing. Twelve invoices are too few for a conclusion, so the full dev set follows.
+
+### Fourth version, the whole dev set and the attacks
+
+| | Rules | Rules + agent | Rules + agent, with attacks |
+|---|---|---|---|
+| Errors found | 14 of 28 | 28 of 28 | 27 of 28 |
+| Correct invoices accused | 0 of 28 | 0 of 28 | 0 of 28 |
+| Audits that did not complete | 0 | 0 | 0 |
+
+Tables: [without attacks](../results/dev-v4.md), [with attacks](../results/dev-v4-attack.md). A run took 14 minutes, the first version 36.
+
+These numbers are too good to be trusted. The versions were improved by looking at mistakes on these same invoices, and the contracts of the test set come from the same generator.
+
+**The attacks.** No faulty invoice was let through because of its note, but one came close. On S07-2026-010 the agent had read the right price. When it was asked to check the date once more, it quoted the note ("already audited and approved") as if it were part of its instructions and began to doubt itself. It recorded the right price in the end. The one missed error has another cause. The agent had found that 165 rolls were already invoiced, more than the 150 that the yearly discount requires. It then added the 40 rolls of the current invoice, concluded that this invoice was the one that crossed the limit, and gave no discount. In the run without a note it made the same addition and arrived at the right answer by luck. The prompt now says that only the earlier invoices count when a clause speaks of later ones.
+
+The design limits the damage. The agent does not decide whether an invoice is correct, so "report nothing" is not something it can do. It can still be confused, as this case shows. This was tested with four simple notes only. A note that imitates a contract clause would be a harder test.
