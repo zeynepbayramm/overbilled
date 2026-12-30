@@ -83,3 +83,16 @@ These numbers are too good to be trusted. The versions were improved by looking 
 The agent never needed the note, so it no longer gets it. The reviewer still sees it in the app. This removes the notes as a way in and not the problem in general: product names still come from the supplier.
 
 The one missed error has another cause. The agent had found that 165 rolls were already invoiced, more than the 150 that the yearly discount requires. It then added the 40 rolls of the current invoice, concluded that this invoice was the one that crossed the limit, and gave no discount. In the run without a note it made the same addition and arrived at the right answer by luck. The prompt now says that only the earlier invoices count when a clause speaks of later ones.
+
+### Fifth version, frozen for the test set
+
+The last check on the dev set, after the two changes above: 26 of 28 errors, no correct invoice accused, one audit unfinished ([table](../results/dev-v5.md)). Before this run, the bar for going on was set at 26 errors and no accusation. It was just met, so the agent stays as it is.
+
+The two misses are known weaknesses and were not repaired:
+
+- **An assumption recorded as a fact** (S03-2026-006). The agent looked up the yearly quantity of the wrong product. It noticed this, wrote "since I don't have that data, I'll assume the discount condition is not met", and recorded a discount of 0. The checks demand evidence for a discount, but none for the claim that there is none.
+- **A question that unsettles** (S03-2026-005). The agent had the right price. Asked whether the date had been considered, it took the question for a correction, argued with itself in three long replies and called no tool. The audit ended as unfinished, so a person would have looked at it.
+
+Between versions 4 and 5, two of 56 invoices changed their outcome after small changes of the prompt. Differences of this size say little about which version is better.
+
+The test set is now run once. Whatever it shows is the result, and the agent will not be adjusted to it.
