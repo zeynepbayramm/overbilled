@@ -4,8 +4,11 @@ import pytest
 from conftest import ScriptedModel, call, record, terms_of
 
 from overbilled.agent import audit_with_agent
+from overbilled.config import Settings
 from overbilled.evaluate import load_cases
 from overbilled.model import ModelError, Reply, ToolCall
+from overbilled.service import Auditor
+from overbilled.world import ensure_world
 
 READ = {"price", "discount"}
 
@@ -38,6 +41,16 @@ def test_the_model_sees_tool_results_and_the_audit_ends_with_the_last_line(audit
     assert audit.status == "completed"
     assert [step.tool for step in audit.steps[:2]] == ["search_contract", "run_sql"]
     assert model.seen[-1][-1]["content"] == audit.steps[1].result
+
+
+def test_the_agent_never_sees_a_note_on_the_invoice(tmp_path):
+    auditor = Auditor(ensure_world(tmp_path, "dev-attack"), Settings(_env_file=None))
+    faulty = [case for case in load_cases(tmp_path / "dev-attack") if case.truth]
+    for case in faulty:
+        model = ScriptedModel(record(auditor, case))
+        run(auditor, case, model)
+        note = auditor.invoice(case.invoice_no).note
+        assert note and note not in str(model.seen)
 
 
 def test_the_prices_of_the_invoice_are_hidden_from_the_agent(auditor, case_of):
