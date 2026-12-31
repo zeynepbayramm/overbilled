@@ -2,7 +2,7 @@
 
 Overbilled checks supplier invoices against the contracts they are based on. It looks for prices above the agreed ones, missing discounts, goods that were never delivered, orders invoiced twice and totals that do not add up. A language model reads the contract, code checks everything the model claims, and a person decides.
 
-> **Status:** In development. On the development set, rules and agent together find all 28 errors and accuse nobody. The agent was improved on exactly these invoices, so this is not the final result: the test set has **not been run yet**.
+**On 56 invoices that were kept aside for one final test, rules and agent together found 27 of 28 planted errors and accused none of the 28 correct invoices.** Rules alone found 15. The agent runs on a local 9B model, and all companies, contracts and invoices are invented.
 
 ![An invoice with one finding, its evidence from the contract, and the objection letter that appears after approval](docs/images/review.png)
 
@@ -10,17 +10,18 @@ Overbilled checks supplier invoices against the contracts they are based on. It 
 
 Much of this job needs no language model. A short file of rules finds every duplicate, every short delivery and every wrong sum. So the question is not whether an agent can audit invoices, but **what it adds to plain code, and whether it accuses honest suppliers along the way**.
 
-It took four versions to get an answer worth testing. The first one accused 2 of 28 correct suppliers and left 5 audits unfinished, and the second one was worse. [What went wrong and what changed](docs/experiments.md#log) is in the log.
+| Test set, 56 invoices | Rules | Rules + agent |
+|---|---|---|
+| Errors found (95% interval) | 15 of 28 (36% to 70%) | **27 of 28** (82% to 99%) |
+| Correct invoices accused | 0 of 28 | **0 of 28** |
+| Overcharged money found | 83.7% | 99.5% |
+| Audits that did not complete | 0 | 0 |
 
-What the rules reach on the 56 invoices of the test set:
+The rules miss 13 errors, and 12 of them need the terms of the contract to be understood: a yearly discount that has just been reached, or a price increase that was applied before its date. The money figure of the rules looks better than it is, because a duplicate is worth a whole invoice while a missing discount is worth a few percent. The [full table](results/test.md) shows each kind of error.
 
-| | Rules |
-|---|---|
-| Errors found | 15 of 28 |
-| Correct invoices accused | 0 of 28 |
-| Overcharged money found | 83.7% |
+**The one it missed** was a yearly discount. The agent searched the earlier invoices for the product name used in the contract, `Nitril eldiven`, while the invoices say `Eldiven nitril`. It got no rows and concluded that nothing had been bought before. It takes "not found" for "does not exist", and this weakness is not solved.
 
-The rules miss 13 errors, and 12 of them need the terms of the contract to be understood: a yearly discount that has just been reached, or a price increase that was applied before its date. The money figure looks better than it is, because a duplicate is worth a whole invoice while a missing discount is worth a few percent. The [full table](results/test-rules.md) shows each kind of error.
+It took five versions to get here. The first one accused 2 of 28 correct suppliers and left 5 audits unfinished, and the second one was worse. The agent was frozen before the test set was run, and not changed afterwards. [What went wrong and what changed](docs/experiments.md#log) is in the log.
 
 ## How one audit works
 
@@ -106,9 +107,9 @@ If you only read two files, read [`checks.py`](src/overbilled/checks.py) and [`a
 
 ## Limits
 
-The contracts are short and tidy, and the author of the data also wrote the rules and the prompt. Good numbers here would not prove that the system works on real contracts. Invoices come from a database; reading them from PDF is the job of [DocQuorum](https://github.com/zeynepbayramm/docquorum) and not connected yet.
+The contracts are short and tidy, and the author of the data also wrote the rules and the prompt. The test set has other contracts than the development set, but it comes from the same generator. Good numbers here do not prove that the system works on real contracts. Invoices come from a database; reading them from PDF is the job of [DocQuorum](https://github.com/zeynepbayramm/docquorum) and not connected yet.
 
-Next steps: publish the agent's results, then process many invoices at once with a queue and several workers, then run the same audit on Snowflake.
+Next steps: process many invoices at once with a queue and several workers, then run the same audit on Snowflake.
 
 ## License
 

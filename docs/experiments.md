@@ -96,3 +96,23 @@ The two misses are known weaknesses and were not repaired:
 Between versions 4 and 5, two of 56 invoices changed their outcome after small changes of the prompt. Differences of this size say little about which version is better.
 
 The test set is now run once. Whatever it shows is the result, and the agent will not be adjusted to it.
+
+### The test set
+
+Run once with the frozen fifth version: [table](../results/test.md).
+
+| | Rules | Rules + agent |
+|---|---|---|
+| Errors found | 15 of 28 | 27 of 28 |
+| Correct invoices accused | 0 of 28 | 0 of 28 |
+| Audits that did not complete | 0 | 0 |
+
+**Main question.** Yes, rules and agent together find more than the rules alone, and the limit of 2 accused invoices was not touched. All 16 traps were judged correctly.
+
+**The miss** (S02-2026-021, yearly discount, 558 TL). The agent searched the history for the contract's product name instead of the one on the invoice, got an empty sum and took it for zero. It is the same kind of mistake as the assumption on the dev set: nothing found is recorded as nothing there. A tool that says "no earlier line has this name, these names exist" would probably help. This was not tried, because the test set must not be used to improve the agent.
+
+**The expectations.** Yearly discounts were the hardest kind, as expected: the only miss is one of them. The other two did not come true in this version. Amended prices caused no false accusation, and the agent was not compared with the rules on computable errors, because it no longer checks those.
+
+**How the run went.** It was interrupted twice and continued from its log. The first time, the model server stopped answering during invoice 27, and that audit was repeated. The second time, the terminal was closed after 39 invoices. No audit that had given an answer was repeated. The laptop was much slower for part of the run, so the times in the table (median 20 seconds, slowest 488) say little about the agent. On the dev set, the same version took a median of 15 seconds.
+
+**Not measured.** The comparison between search and full contract access is still open.
